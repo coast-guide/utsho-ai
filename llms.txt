@@ -1,0 +1,33 @@
+# Utsho — Build an LLM from Scratch
+
+> Repo + living wiki for building a small LLM from scratch, locally, then publishing it. Docs are atomic
+> Markdown notes in four Diátaxis folders, cross-linked with relative links. Canonical scope:
+> docs/tutorials/00-decisions-and-scope.md. Editing rules: docs/_meta/editing-guide.md.
+
+## Start here
+- [Wiki home / root MOC](docs/README.md): entry point and map to every section.
+- [Editing guide](docs/_meta/editing-guide.md): rules for human and agent editors — read before editing.
+- [Note template](docs/_meta/note-template.md): copy this to create a new note.
+
+## Explanation (why / theory)
+- [How LLMs are built and shipped](docs/explanation/how-llms-are-built-and-shipped.md): the production lifecycle and the SaaS→LLM mental model, overview + sub-MOC.
+- [Model artifact vs runtime](docs/explanation/model-artifact-vs-runtime.md): why the shipped model is data (weights), separate from the engine that runs it.
+- [safetensors vs GGUF](docs/explanation/safetensors-vs-gguf.md): the two 2026 weight formats and when each is used.
+- [Inference engines](docs/explanation/inference-engines.md): vLLM, SGLang, TensorRT-LLM, llama.cpp — the 2026 serving landscape.
+- [The training stack](docs/explanation/training-stack.md): PyTorch/FSDP2, torchtitan, Megatron, DeepSpeed — how real weights are made.
+
+## Tutorials (the guided build path, in order)
+- [00 — Decisions and scope](docs/tutorials/00-decisions-and-scope.md): the two locked choices and the scale reality.
+- [01 — Tokenizer from scratch](docs/tutorials/01-tokenizer.md): hand-written byte-level BPE.
+- [02 — The Transformer by hand](docs/tutorials/02-transformer.md): decoder-only stack from primitives.
+- [03 — Pretraining locally](docs/tutorials/03-pretraining.md): training loop, FineWeb-Edu, the VRAM wall.
+- [04 — Midtrain and SFT](docs/tutorials/04-midtrain-and-sft.md): chat template and supervised fine-tuning.
+- [05 — RL post-training](docs/tutorials/05-rl-postraining.md): optional GRPO on GSM8K.
+- [06 — Ship it](docs/tutorials/06-ship-it.md): export, quantize, containerize, publish.
+
+## How-to (task recipes)
+- [How-to index](docs/how-to/README.md): recipes for export, quantization, serving, and publishing.
+
+## Reference (lookups)
+- [Glossary](docs/reference/glossary.md): terms used across the wiki.
+- [Sources](docs/reference/sources.md): every stale-able claim, cited and dated.
