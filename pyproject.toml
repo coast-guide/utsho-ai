@@ -1,0 +1,22 @@
+[project]
+name = "utsho"
+version = "0.1.0"
+description = "Build an LLM from scratch, nothing abstracted — laptop-only, RTX 5060 Laptop (Blackwell sm_120)"
+readme = "docs/README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "torch>=2.7",
+    "numpy>=2.0",
+]
+
+# --- PyTorch CUDA source, pinned for reproducibility ---
+# Driver 580.173.02 advertises CUDA 13.0; Blackwell (sm_120) needs >= cu128.
+# cu130 = newest wheels with native Blackwell kernels. `torch` is pulled ONLY
+# from this index (explicit = true) so CPU-only wheels can never sneak in.
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu130" }

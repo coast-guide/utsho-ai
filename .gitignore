@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Compiled C/C++ extension build artifacts
+build/
+dist/
+*.so
+*.egg-info/
+
+# Note: uv.lock IS committed on purpose (reproducibility).
