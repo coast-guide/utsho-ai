@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python → C++, from scratch — py-cpp-bridge</title>
+<style>
+  :root {
+    --bg: #0d1017; --surface: #141b26; --surface-2: #1a2330; --border: #26313f;
+    --ink: #e7ecf3; --ink-2: #9dabbd; --ink-3: #63748a;
+    --accent: #4d8dff; --accent-soft: #4d8dff22; --accent-2: #f0a941; --accent-2-soft: #f0a94122;
+    --code-bg: #0a0e15; --code-border: #1d2733;
+    --c-comment: #5f6f85; --c-string: #e0a15a; --c-key: #6ea8ff;
+    --c-fn: #b78cf0; --c-pre: #5cb6a4; --c-num: #e08a72;
+    --radius: 14px; --maxw: 880px;
+    --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace;
+    --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f3f6fb; --surface: #ffffff; --surface-2: #eef2f8; --border: #dde4ee;
+      --ink: #16202e; --ink-2: #53617a; --ink-3: #8091a6;
+      --accent: #2f6fe0; --accent-soft: #2f6fe016; --accent-2: #b5761a; --accent-2-soft: #b5761a18;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0d1017; --surface: #141b26; --surface-2: #1a2330; --border: #26313f;
+    --ink: #e7ecf3; --ink-2: #9dabbd; --ink-3: #63748a;
+    --accent: #4d8dff; --accent-soft: #4d8dff22; --accent-2: #f0a941; --accent-2-soft: #f0a94122;
+  }
+  :root[data-theme="light"] {
+    --bg: #f3f6fb; --surface: #ffffff; --surface-2: #eef2f8; --border: #dde4ee;
+    --ink: #16202e; --ink-2: #53617a; --ink-3: #8091a6;
+    --accent: #2f6fe0; --accent-soft: #2f6fe016; --accent-2: #b5761a; --accent-2-soft: #b5761a18;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: var(--font-sans); line-height: 1.62;
+    -webkit-font-smoothing: antialiased; letter-spacing: 0.1px;
+  }
+  ::selection { background: var(--accent-soft); }
+  a { color: var(--accent); text-decoration: none; }
+  img { max-width: 100%; }
+
+  .wrap { display: grid; grid-template-columns: 1fr; max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+  @media (min-width: 1000px) {
+    .wrap { grid-template-columns: 232px minmax(0, var(--maxw)); gap: 52px; justify-content: center; }
+  }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 40; backdrop-filter: blur(10px);
+    background: color-mix(in srgb, var(--bg) 82%, transparent); border-bottom: 1px solid var(--border);
+  }
+  .topbar-in { max-width: 1200px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 12px; }
+  .brand { font-family: var(--font-mono); font-size: 13px; letter-spacing: 0.4px; color: var(--ink-2); }
+  .brand b { color: var(--ink); } .brand .arrow { color: var(--accent); }
+  .themebtn {
+    margin-left: auto; cursor: pointer; border: 1px solid var(--border); background: var(--surface);
+    color: var(--ink-2); border-radius: 9px; width: 38px; height: 34px; font-size: 15px;
+    display: grid; place-items: center; transition: color .2s, border-color .2s;
+  }
+  .themebtn:hover { color: var(--accent); border-color: var(--accent); }
+
+  nav.toc { display: none; }
+  @media (min-width: 1000px) {
+    nav.toc { display: block; position: sticky; top: 72px; align-self: start; height: fit-content; padding-top: 40px; }
+  }
+  nav.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+  nav.toc a {
+    display: block; font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.2px;
+    color: var(--ink-3); padding: 6px 12px; border-left: 2px solid var(--border);
+    transition: color .18s, border-color .18s;
+  }
+  nav.toc a:hover { color: var(--ink); }
+  nav.toc a.active { color: var(--accent); border-left-color: var(--accent); }
+  nav.toc a .n { color: var(--ink-3); margin-right: 7px; }
+  nav.toc a.active .n { color: var(--accent); }
+
+  main { min-width: 0; padding-bottom: 100px; }
+
+  .hero { padding: 66px 0 18px; }
+  .eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: 2.5px; text-transform: uppercase; color: var(--accent); margin: 0 0 18px; }
+  h1 { font-family: var(--font-mono); font-weight: 650; font-size: clamp(30px, 5.2vw, 46px); line-height: 1.08; letter-spacing: -0.5px; margin: 0 0 20px; text-wrap: balance; }
+  h1 .amber { color: var(--accent-2); } h1 .blue { color: var(--accent); }
+  .lede { font-size: 18px; color: var(--ink-2); max-width: 62ch; margin: 0 0 18px; }
+  .note-strip { font-size: 14.5px; color: var(--ink-3); max-width: 64ch; margin: 0 0 34px; border-left: 2px solid var(--border); padding-left: 14px; }
+
+  .flow { display: flex; align-items: stretch; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; overflow-x: auto; animation: rise .6s cubic-bezier(.2,.7,.3,1); }
+  .flow-node { flex: 1 1 0; min-width: 150px; display: flex; flex-direction: column; gap: 6px; padding: 6px 4px; }
+  @keyframes rise { from { transform: translateY(12px); } to { transform: none; } }
+  .flow-node .fn-tag { font-family: var(--font-mono); font-size: 13px; color: var(--ink); font-weight: 600; }
+  .flow-node .fn-sub { font-size: 12.5px; color: var(--ink-3); }
+  .flow-arrow { flex: 0 0 auto; align-self: center; display: flex; flex-direction: column; align-items: center; color: var(--accent); padding: 0 10px; }
+  .flow-arrow .op { font-family: var(--font-mono); font-size: 11px; color: var(--ink-2); margin-bottom: 3px; letter-spacing: .5px; }
+  .flow-arrow svg { width: 34px; height: 12px; }
+
+  section { padding: 54px 0 8px; scroll-margin-top: 72px; }
+  h2 { font-family: var(--font-mono); font-size: 13px; letter-spacing: 2px; text-transform: uppercase; color: var(--ink-3); margin: 0 0 6px; display: flex; align-items: center; gap: 10px; }
+  h2 .num { color: var(--accent); }
+  h3 { font-family: var(--font-mono); font-size: 23px; letter-spacing: -0.3px; margin: 6px 0 16px; text-wrap: balance; }
+  p { margin: 0 0 16px; } p.tight { margin-bottom: 8px; }
+  .muted { color: var(--ink-2); }
+  strong { color: var(--ink); font-weight: 640; }
+  em { color: var(--ink); font-style: italic; }
+  ul.reasons { margin: 4px 0 18px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; }
+  ul.reasons li { position: relative; padding-left: 20px; color: var(--ink-2); font-size: 15px; }
+  ul.reasons li::before { content: "▹"; position: absolute; left: 0; color: var(--accent); }
+  ul.reasons li strong { color: var(--ink); }
+  code.inline { font-family: var(--font-mono); font-size: 0.86em; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; color: var(--ink); }
+
+  .facts { display: grid; gap: 14px; grid-template-columns: 1fr; margin: 8px 0 4px; }
+  @media (min-width: 560px) { .facts { grid-template-columns: 1fr 1fr; } }
+  .fact { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+  .fact .big { font-family: var(--font-mono); font-size: 13px; color: var(--accent); letter-spacing: .5px; margin-bottom: 8px; }
+  .fact p { margin: 0; font-size: 14.5px; color: var(--ink-2); }
+
+  .loop-chips { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 18px; }
+  .loop-chip { font-family: var(--font-mono); font-size: 13px; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
+  .loop-sep { color: var(--accent); font-family: var(--font-mono); }
+
+  figure.code { margin: 0 0 18px; border: 1px solid var(--code-border); border-radius: 12px; overflow: hidden; background: var(--code-bg); }
+  .code-head { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--code-border); background: #10151e; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .code-file { font-family: var(--font-mono); font-size: 12px; color: #7d8ba0; margin-left: 6px; }
+  .copybtn { margin-left: auto; cursor: pointer; font-family: var(--font-mono); font-size: 11px; letter-spacing: .5px; background: transparent; color: #7d8ba0; border: 1px solid #2a3543; border-radius: 7px; padding: 4px 9px; transition: color .15s, border-color .15s; }
+  .copybtn:hover { color: #cfe0f5; border-color: #3a4a5d; }
+  .copybtn.done { color: var(--c-pre); border-color: var(--c-pre); }
+  pre { margin: 0; padding: 16px; overflow-x: auto; }
+  pre code { font-family: var(--font-mono); font-size: 12.6px; line-height: 1.65; color: #cdd8e6; white-space: pre; }
+  .c { color: var(--c-comment); font-style: italic; } .s { color: var(--c-string); } .k { color: var(--c-key); }
+  .fn { color: var(--c-fn); } .pp { color: var(--c-pre); } .n { color: var(--c-num); }
+
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+  .tab { cursor: pointer; font-family: var(--font-mono); font-size: 12.5px; padding: 8px 13px; border-radius: 9px; background: var(--surface); border: 1px solid var(--border); color: var(--ink-2); transition: color .15s, border-color .15s, background .15s; }
+  .tab .idx { color: var(--ink-3); margin-right: 6px; }
+  .tab:hover { color: var(--ink); }
+  .tab.active { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+  .tab.active .idx { color: var(--accent); }
+  .panel { display: none; animation: fade .25s ease; }
+  .panel.active { display: block; }
+  @keyframes fade { from { transform: translateY(4px); } to { transform: none; } }
+  .teaches { display: flex; align-items: flex-start; gap: 12px; font-size: 14px; color: var(--ink-2); background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; }
+  .teaches b { color: var(--ink); }
+  .teaches .lbl { font-family: var(--font-mono); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); white-space: nowrap; padding-top: 2px; }
+  ul.pts { margin: 0 0 4px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 11px; }
+  ul.pts li { position: relative; padding-left: 18px; font-size: 14px; color: var(--ink-2); }
+  ul.pts li::before { content: "—"; position: absolute; left: 0; color: var(--accent); }
+  ul.pts li b { color: var(--ink); }
+
+  .chartcard { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; }
+  .chart-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
+  .chart-title { font-family: var(--font-mono); font-size: 14px; color: var(--ink); }
+  .chart-sub { font-size: 12.5px; color: var(--ink-3); }
+  .seg { margin-left: auto; display: inline-flex; background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 3px; gap: 2px; }
+  .seg button { cursor: pointer; font-family: var(--font-mono); font-size: 11.5px; border: 0; background: transparent; color: var(--ink-2); padding: 5px 11px; border-radius: 6px; transition: background .15s, color .15s; }
+  .seg button.on { background: var(--accent); color: #fff; }
+  .bars { display: flex; flex-direction: column; gap: 14px; margin-top: 18px; }
+  .bar-row { position: relative; }
+  .bar-label { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; gap: 10px; }
+  .bar-name { font-family: var(--font-mono); font-size: 13px; color: var(--ink); }
+  .bar-name .sub { color: var(--ink-3); font-size: 11.5px; margin-left: 6px; }
+  .bar-val { font-family: var(--font-mono); font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .bar-track { height: 30px; background: var(--surface-2); border-radius: 7px; overflow: hidden; }
+  .bar-fill { height: 100%; width: 0; border-radius: 7px; background: var(--accent); transition: width .9s cubic-bezier(.2,.75,.25,1); cursor: default; }
+  .bar-fill.emph { background: var(--accent-2); }
+  .bar-note { font-size: 12px; color: var(--ink-3); margin-top: 5px; font-style: italic; }
+  .bar-note.emph { color: var(--accent-2); font-style: normal; }
+  .tip { position: fixed; pointer-events: none; z-index: 60; background: var(--code-bg); color: #dbe6f4; border: 1px solid var(--code-border); border-radius: 9px; padding: 8px 11px; font-family: var(--font-mono); font-size: 11.5px; line-height: 1.5; opacity: 0; transition: opacity .12s; box-shadow: 0 8px 30px rgba(0,0,0,.4); }
+  .tip b { color: var(--accent); }
+
+  .levers { display: grid; gap: 12px; grid-template-columns: 1fr; margin-top: 18px; }
+  @media (min-width: 640px) { .levers { grid-template-columns: repeat(3, 1fr); } }
+  .lever { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .lever .jump { font-family: var(--font-mono); font-size: 12px; color: var(--ink-3); }
+  .lever .mult { font-family: var(--font-mono); font-size: 20px; color: var(--accent); margin: 4px 0 8px; letter-spacing: -.3px; }
+  .lever.hot .mult { color: var(--accent-2); }
+  .lever p { margin: 0; font-size: 13px; color: var(--ink-2); }
+
+  .callout { display: flex; gap: 14px; background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--accent-2); border-radius: 12px; padding: 18px; margin-bottom: 14px; }
+  .callout .k-ico { font-family: var(--font-mono); color: var(--accent-2); font-size: 20px; line-height: 1; padding-top: 2px; }
+  .callout h4 { font-family: var(--font-mono); font-size: 14px; margin: 0 0 6px; color: var(--ink); }
+  .callout p { margin: 0; font-size: 14px; color: var(--ink-2); }
+  .callout.blue { border-left-color: var(--accent); } .callout.blue .k-ico { color: var(--accent); }
+
+  .step { display: flex; gap: 16px; margin-bottom: 18px; }
+  .step .n-badge { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-family: var(--font-mono); font-size: 13px; color: var(--accent); background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); }
+  .step .step-body { min-width: 0; flex: 1; }
+  .step h4 { margin: 4px 0 8px; font-family: var(--font-mono); font-size: 15px; }
+
+  .tablewrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; min-width: 460px; }
+  td, th { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-family: var(--font-mono); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--ink-3); }
+  tr:last-child td { border-bottom: 0; }
+  td:first-child { font-family: var(--font-mono); font-size: 12.5px; color: var(--accent); white-space: nowrap; }
+  td.desc { color: var(--ink-2); }
+
+  .foot { margin-top: 60px; padding-top: 24px; border-top: 1px solid var(--border); font-size: 13px; color: var(--ink-3); }
+  .foot code.inline { font-size: 12px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+    .flow-node, .flow-arrow { opacity: 1 !important; transform: none !important; }
+    .bar-fill { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-in">
+    <span class="brand"><b>hello.cpp</b> <span class="arrow">→</span> <b>Python</b> · py-cpp-bridge</span>
+    <button class="themebtn" id="themebtn" aria-label="Toggle light/dark theme">◐</button>
+  </div>
+</div>
+
+<div class="wrap">
+  <nav class="toc" aria-label="Contents">
+    <ol id="toc">
+      <li><a href="#idea"><span class="n">00</span>The idea</a></li>
+      <li><a href="#why"><span class="n">01</span>Why compiled</a></li>
+      <li><a href="#flow"><span class="n">02</span>The mechanism</a></li>
+      <li><a href="#loop"><span class="n">03</span>Prereqs &amp; loop</a></li>
+      <li><a href="#build"><span class="n">04</span>Build it up</a></li>
+      <li><a href="#compile"><span class="n">05</span>Compile</a></li>
+      <li><a href="#bench"><span class="n">06</span>The benchmark</a></li>
+      <li><a href="#ship"><span class="n">07</span>Ship it</a></li>
+      <li><a href="#gotchas"><span class="n">08</span>Two gotchas</a></li>
+      <li><a href="#errors"><span class="n">09</span>Reading errors</a></li>
+      <li><a href="#prod"><span class="n">10</span>Production path</a></li>
+      <li><a href="#glossary"><span class="n">11</span>Glossary</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <header class="hero" id="idea">
+      <p class="eyebrow">Python → C++ · from scratch</p>
+      <h1>Python is the <span class="amber">steering wheel</span>.<br>Compiled C++ is the <span class="blue">engine</span>.</h1>
+      <p class="lede">numpy and PyTorch are <em>used</em> from Python but the number-crunching is compiled C/C++/CUDA. This page builds that bridge by hand at the smallest possible scale — one module, four functions, nothing hidden.</p>
+      <p class="note-strip">Self-contained and from scratch. It assumes you know general programming but <strong>not</strong> Python internals, and that you may have forgotten everything else here. Work top to bottom; by the end you'll understand the exact mechanism behind "numpy/PyTorch are Python but really run compiled C++/CUDA," because you'll have built a tiny version of it yourself.</p>
+
+      <div class="flow" id="flow-diagram">
+        <div class="flow-node"><span class="fn-tag">hello.cpp</span><span class="fn-sub">C++ source using Python.h</span></div>
+        <div class="flow-arrow"><span class="op">g++</span><svg viewBox="0 0 34 12"><path d="M0 6h28m0 0l-5-4m5 4l-5 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div>
+        <div class="flow-node"><span class="fn-tag">hello.…so</span><span class="fn-sub">compiled machine code</span></div>
+        <div class="flow-arrow"><span class="op">import</span><svg viewBox="0 0 34 12"><path d="M0 6h28m0 0l-5-4m5 4l-5 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div>
+        <div class="flow-node"><span class="fn-tag">hello.dot()</span><span class="fn-sub">Python runs compiled code</span></div>
+      </div>
+    </header>
+
+    <section id="why">
+      <h2><span class="num">01</span> Why it has to be compiled</h2>
+      <h3>Two facts force the split</h3>
+      <p class="muted">When you call <code class="inline">numpy.dot(a, b)</code> you write Python — but the actual number-crunching is compiled C (and for torch, CUDA on the GPU). Two facts force this:</p>
+      <div class="facts">
+        <div class="fact">
+          <div class="big">01 · Python is slow at numbers</div>
+          <p>It's interpreted (each step re-decided at runtime), and every number is a heavyweight ~28-byte <em>object</em> with type info and a reference counter, not raw bytes. A tight numeric loop pays that overhead on every element.</p>
+        </div>
+        <div class="fact">
+          <div class="big">02 · A GPU can't run Python</div>
+          <p>Your graphics card only executes code compiled for it. To use it at all, you have no choice but compiled code. There is no pure-Python path to the metal.</p>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:16px">So the heavy libraries are a <strong>thin Python steering wheel bolted onto a compiled engine</strong>. Everything below builds that connection.</p>
+    </section>
+
+    <section id="flow">
+      <h2><span class="num">02</span> The mechanism</h2>
+      <h3>What actually happens on <code class="inline">import</code></h3>
+      <p class="muted">A shared library (<code class="inline">.so</code>) is a file of compiled machine code. Its name carries a Python-version / OS / CPU tag — <code class="inline">hello.cpython-312-x86_64-linux-gnu.so</code> — the same tag scheme you see on wheels.</p>
+      <ul class="reasons">
+        <li>You write C++ that <code class="inline">#include &lt;Python.h&gt;</code> — the C-API that lets compiled code exchange values with the interpreter.</li>
+        <li>You compile it into a <strong>shared library</strong> (<code class="inline">.so</code>) whose filename carries that Python/OS/CPU tag.</li>
+        <li>On <code class="inline">import hello</code>, Python finds the <code class="inline">.so</code>, loads it, and calls <strong>exactly one</strong> function: <code class="inline">PyInit_hello</code>, which returns a module exposing your C++ functions.</li>
+        <li>From then on, <code class="inline">hello.dot(...)</code> runs <strong>compiled machine code</strong>, not Python.</li>
+      </ul>
+      <p class="muted">That is what numpy/torch do — just with thousands of functions and a GPU.</p>
+    </section>
+
+    <section id="loop">
+      <h2><span class="num">03</span> Prerequisites &amp; the core loop</h2>
+      <h3>Three beats you'll repeat forever</h3>
+      <p class="muted">You need <code class="inline">g++</code> (a C++ compiler) and a Python venv with headers (here, the project venv at <code class="inline">../../.venv</code>, Python 3.12). All native-extension work is the same loop:</p>
+      <div class="loop-chips">
+        <span class="loop-chip">edit hello.cpp</span><span class="loop-sep">→</span>
+        <span class="loop-chip">recompile to .so</span><span class="loop-sep">→</span>
+        <span class="loop-chip">import &amp; test</span>
+      </div>
+      <div class="callout blue">
+        <div class="k-ico">!</div>
+        <div><h4>"My change did nothing"</h4><p>Almost always means "I didn't rebuild." If you edit the source and forget to recompile, Python keeps importing the <strong>old</strong> <code class="inline">.so</code>.</p></div>
+      </div>
+    </section>
+
+    <section id="build">
+      <h2><span class="num">04</span> Build it up</h2>
+      <h3>Four functions, one new idea each</h3>
+      <p class="muted">Click through — each adds one concept, from the bare skeleton to the buffer trick that makes numpy fast. Full source is <code class="inline">hello.cpp</code>.</p>
+
+      <div class="tabs" id="fn-tabs">
+        <button class="tab active" data-p="p1"><span class="idx">01</span>answer()</button>
+        <button class="tab" data-p="p2"><span class="idx">02</span>add()</button>
+        <button class="tab" data-p="p3"><span class="idx">03</span>dot()</button>
+        <button class="tab" data-p="p4"><span class="idx">04</span>dot_buffer()</button>
+      </div>
+
+      <div class="panel active" id="p1">
+        <div class="teaches"><span class="lbl">Teaches</span><span>The <b>skeleton</b> and <b>boxing</b> — a C function can't <code class="inline">return 42</code>; it must wrap the C number in a Python object.</span></div>
+        <figure class="code" data-lang="cpp" data-file="hello.cpp — answer"></figure>
+        <ul class="pts">
+          <li><b>Every</b> Python-callable C function has the shape <code class="inline">PyObject* f(PyObject* self, PyObject* args)</code> and must return a <code class="inline">PyObject*</code>. <code class="inline">self</code> is the module; <code class="inline">args</code> is the tuple of arguments.</li>
+          <li>You <b>cannot</b> <code class="inline">return 42;</code>. C's <code class="inline">42</code> is just bytes; Python needs a real Python int object. <code class="inline">PyLong_FromLong(42)</code> builds one — this wrapping is called <b>boxing</b>. Every value crossing from C back to Python must be boxed.</li>
+          <li>Three structs make it importable: the <b>method table</b> (Python name → C function), the <b>module def</b>, and <code class="inline">PyInit_hello</code> — the one symbol Python calls on import. Its name must match the module name. <code class="inline">METH_NOARGS</code> = takes no arguments.</li>
+        </ul>
+      </div>
+
+      <div class="panel" id="p2">
+        <div class="teaches"><span class="lbl">Teaches</span><span>Arguments <b>in</b>, and the error convention — returning <code class="inline">NULL</code> means "an exception is in flight."</span></div>
+        <figure class="code" data-lang="cpp" data-file="hello.cpp — add"></figure>
+        <ul class="pts">
+          <li><code class="inline">PyArg_ParseTuple(args, "ll", &amp;a, &amp;b)</code> is the inbound counterpart to boxing. <code class="inline">args</code> is the tuple Python passed (e.g. <code class="inline">(20, 22)</code>). <code class="inline">"ll"</code> means "exactly two arguments, each convertible to a C <b>long</b>." You pass the <b>addresses</b> of your variables — C output parameters.</li>
+          <li><b>The error convention (burn this in):</b> on bad input, <code class="inline">PyArg_ParseTuple</code> returns false <b>and sets a Python exception</b>. Your job is to notice and <code class="inline">return NULL</code>. In the C-API, <b>returning <code class="inline">NULL</code> means "an exception is in flight"</b> — Python raises it. That's why <code class="inline">add("x", 5)</code> raises a clean <code class="inline">TypeError</code> with no error-handling code from you.</li>
+          <li>The table entry uses <code class="inline">METH_VARARGS</code> — "this function receives an argument tuple."</li>
+        </ul>
+      </div>
+
+      <div class="panel" id="p3">
+        <div class="teaches"><span class="lbl">Teaches</span><span><b>Reference counting</b> and the <b>unbox cost</b> — the compiled loop is fast, but the boxed data caps it.</span></div>
+        <figure class="code" data-lang="cpp" data-file="hello.cpp — dot"></figure>
+        <ul class="pts">
+          <li><code class="inline">"O"</code> vs <code class="inline">"ll"</code>: <code class="inline">"ll"</code> converted for you; <code class="inline">"O"</code> hands you the raw Python object untouched. We want the list objects so we can iterate them.</li>
+          <li><b>Reference counting — the big one.</b> Every Python object carries a hidden counter of how many pointers reference it; at zero it's freed. When a C-API function gives you a <b>new reference</b> (as <code class="inline">PySequence_Fast</code> does), you must return it with <code class="inline">Py_DECREF</code> on every exit path — or the object never frees, a memory leak. That's why every exit calls <code class="inline">Py_DECREF(a)</code>/<code class="inline">Py_DECREF(b)</code>.</li>
+          <li><b>The unbox cost.</b> <code class="inline">PyFloat_AsDouble(ai[i])</code> extracts a raw double from a Python float <em>object</em> — one call per element. Even though the loop is compiled, the <b>data is still objects</b>, so this call, run millions of times, is the bottleneck. Step 04 deletes this line.</li>
+        </ul>
+      </div>
+
+      <div class="panel" id="p4">
+        <div class="teaches"><span class="lbl">Teaches</span><span>The <b>buffer protocol</b> — zero-copy raw memory. This is what a numpy array / torch tensor <em>is</em>.</span></div>
+        <figure class="code" data-lang="cpp" data-file="hello.cpp — dot_buffer"></figure>
+        <ul class="pts">
+          <li><b>The buffer protocol</b> is Python's zero-copy data-sharing mechanism. Some objects (<code class="inline">array.array</code>, numpy arrays, <code class="inline">bytes</code>, <code class="inline">memoryview</code>) can hand C a <b>direct pointer to their underlying memory</b>. <code class="inline">PyObject_GetBuffer</code> fills a <code class="inline">Py_buffer</code> with <code class="inline">.buf</code> (pointer), <code class="inline">.len</code> (bytes), <code class="inline">.format</code> (element type). <b>No copy is made.</b></li>
+          <li><code class="inline">a.format[0] != 'd'</code>: the format <code class="inline">"d"</code> means "C double." Must check, else casting a buffer of ints to <code class="inline">double*</code> reads garbage. <code class="inline">array('d', ...)</code> reports <code class="inline">"d"</code>.</li>
+          <li><b>The loop is the payoff.</b> Step 03 was two <code class="inline">PyFloat_AsDouble</code> calls per element; here it's <code class="inline">pa[i] * pb[i]</code> — two memory reads. <b>The unbox is gone.</b> A numpy array / torch tensor <em>is</em> exactly this: a raw buffer plus shape/dtype metadata — which is how tensors reach C++/CUDA with zero copy. You built the receiving end.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="compile">
+      <h2><span class="num">05</span> Compile</h2>
+      <h3>Source → a loadable <code class="inline">.so</code>, flag by flag</h3>
+      <figure class="code" data-lang="bash" data-file="terminal"></figure>
+      <ul class="pts">
+        <li><code class="inline">$PYINC</code> — ask <em>the interpreter you'll import from</em> where <code class="inline">Python.h</code> is, so you compile against the exact Python. Guessing this path is how "works, then crashes" happens.</li>
+        <li><code class="inline">$SUFFIX</code> — the platform tag, e.g. <code class="inline">.cpython-312-x86_64-linux-gnu.so</code>. The output file <b>must</b> be <code class="inline">hello</code> + this suffix or Python won't recognize it as the <code class="inline">hello</code> module.</li>
+        <li><code class="inline">-shared</code> — build a shared library (loaded at runtime), not a standalone program. <code class="inline">-fPIC</code> — position-independent code, mandatory for shared libraries.</li>
+        <li><code class="inline">-std=c++17</code> the C++ standard; <code class="inline">-O3</code> optimize hard (matters for the hot loop); <code class="inline">-I"$PYINC"</code> where to find <code class="inline">Python.h</code>; <code class="inline">-o hello$SUFFIX</code> the correctly-named output.</li>
+      </ul>
+    </section>
+
+    <section id="bench">
+      <h2><span class="num">06</span> The benchmark</h2>
+      <h3>The same dot product, four ways</h3>
+      <p class="muted">5,000,000-element vectors. Every tier returns the <strong>identical</strong> result — the speed is entirely about how the data is stored and who runs the loop. Toggle the measure; hover a bar.</p>
+
+      <div class="chartcard">
+        <div class="chart-head">
+          <div>
+            <div class="chart-title">Dot product — 5M elements</div>
+            <div class="chart-sub">RTX 5060 laptop · i7-13650HX · lower time = faster</div>
+          </div>
+          <div class="seg" id="seg">
+            <button class="on" data-mode="ms">time (ms)</button>
+            <button data-mode="x">speedup (×)</button>
+          </div>
+        </div>
+        <div class="bars" id="bars"></div>
+      </div>
+
+      <p class="muted" style="margin-top:20px">Read it as <strong>three independent levers</strong> — each jump has a different cause:</p>
+      <div class="levers">
+        <div class="lever">
+          <div class="jump">1.0× → 5.9×</div>
+          <div class="mult">compiled the loop</div>
+          <p>Same boxed data — machine code instead of interpreted bytecode. Removing interpreter dispatch alone.</p>
+        </div>
+        <div class="lever hot">
+          <div class="jump">5.9× → 30.2×</div>
+          <div class="mult">changed the data</div>
+          <p>Raw contiguous doubles instead of Python objects deletes the per-element unbox. A one-line data change beat the compilation lever — <em>the</em> reason numpy/torch store contiguous typed buffers.</p>
+        </div>
+        <div class="lever">
+          <div class="jump">30.2× → 58.2×</div>
+          <div class="mult">BLAS kernel</div>
+          <p>numpy adds SIMD (one instruction, many numbers), cache blocking, and threads on the same raw-buffer idea. "Let the specialists win the arithmetic."</p>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:16px; font-size:14px">Numbers vary per run and machine; the <em>ratios and their causes</em> are the point.</p>
+    </section>
+
+    <section id="ship">
+      <h2><span class="num">07</span> Ship it</h2>
+      <h3>From a loose <code class="inline">.so</code> to an installable package</h3>
+      <p class="muted">A <code class="inline">.so</code> in a folder isn't a package. To make one anyone can install:</p>
+      <div class="step">
+        <div class="n-badge">1</div>
+        <div class="step-body">
+          <h4>Build a wheel</h4>
+          <p class="muted tight"><code class="inline">setup.py</code> declares the C++ Extension to compile; <code class="inline">pyproject.toml</code> holds metadata and names the build backend (setuptools). <code class="inline">uv build --wheel</code> runs that backend in an isolated env — invoking <code class="inline">g++</code> — and emits <code class="inline">dist/hello-0.1.0-cp312-cp312-linux_x86_64.whl</code>. Same platform tag as the <code class="inline">.so</code>; that tag is why a wheel only installs on a matching machine.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="n-badge">2</div>
+        <div class="step-body">
+          <h4>Install it</h4>
+          <p class="muted tight"><code class="inline">uv pip install --python ../../.venv/bin/python dist/hello-0.1.0-*.whl</code> drops it into the venv's <code class="inline">site-packages/</code>.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="n-badge">3</div>
+        <div class="step-body">
+          <h4>Import from anywhere</h4>
+          <p class="muted tight">Now <code class="inline">import hello</code> works from <b>any</b> directory — no local <code class="inline">.so</code> needed (verify by running it from your home dir, where the local build can't shadow it). That's the difference between a file in a folder and a shipped package, exactly what <code class="inline">pip install numpy</code> gives you.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="gotchas">
+      <h2><span class="num">08</span> Two gotchas, in depth</h2>
+      <h3>The fiddly parts the wrappers automate</h3>
+      <div class="callout">
+        <div class="k-ico">↺</div>
+        <div>
+          <h4>Reference counting — new vs borrowed</h4>
+          <p>Some C-API calls return a <strong>new reference</strong> you own and must <code class="inline">Py_DECREF</code> (e.g. <code class="inline">PySequence_Fast</code>, <code class="inline">PyLong_FromLong</code>, <code class="inline">PyFloat_FromDouble</code>). Others return a <strong>borrowed reference</strong> you must <em>not</em> release (e.g. items you peek at via <code class="inline">PySequence_Fast_ITEMS</code>). Miss a decref → leak; over-decref → crash. This bookkeeping is the single fiddliest part of the raw C-API — and precisely what pybind11 / nanobind automate.</p>
+        </div>
+      </div>
+      <div class="callout">
+        <div class="k-ico">▤</div>
+        <div>
+          <h4>Buffer protocol — you hold a lock</h4>
+          <p><code class="inline">PyObject_GetBuffer</code> pins the object's memory so it can't move or free while you read it. Every acquire needs a matching <code class="inline">PyBuffer_Release</code> on every exit path, or you leave the object pinned.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="errors">
+      <h2><span class="num">09</span> Reading compiler errors</h2>
+      <h3>Fix the first one; the rest is cascade</h3>
+      <p class="muted">C++ reports errors in cascade. Fix the <strong>first</strong> one and recompile — later errors are often just fallout from the parser losing its place.</p>
+      <ul class="pts">
+        <li>A real example from building this: <code class="inline">missing terminating " character</code> meant a string literal was split across lines (a paste had dropped characters). The dozen errors under it — <code class="inline">'n' was not declared</code>, <code class="inline">expected '}'</code> — were noise.</li>
+        <li><b>Rule:</b> fix the top error first, then recompile before reading further.</li>
+        <li>Also: create/edit multi-line files in a real editor, not by pasting into the terminal, which can silently drop characters.</li>
+      </ul>
+    </section>
+
+    <section id="prod">
+      <h2><span class="num">10</span> Production path</h2>
+      <h3>Same wire, nicer handles</h3>
+      <p class="muted">Hand-writing the C-API is educational but verbose. Real projects layer ergonomics on this exact mechanism:</p>
+      <div class="facts">
+        <div class="fact">
+          <div class="big">nanobind / pybind11</div>
+          <p>Express bindings in a few lines of modern C++; argument conversion and reference counting are handled for you.</p>
+        </div>
+        <div class="fact">
+          <div class="big">CMake + scikit-build-core</div>
+          <p>Let <code class="inline">pyproject.toml</code> / <code class="inline">uv</code> drive a CMake build of the extension — the 2026 standard for shipping compiled code inside a Python package (roughly how torch's own extensions are built).</p>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:16px">You did the raw version first, so none of that is a black box: it's all sugar over <code class="inline">Python.h</code>, <code class="inline">PyInit_*</code>, boxing, reference counting, and the buffer protocol.</p>
+    </section>
+
+    <section id="glossary">
+      <h2><span class="num">11</span> Glossary</h2>
+      <h3>The C-API bits used here</h3>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Symbol</th><th>Does</th></tr></thead>
+          <tbody>
+            <tr><td>PyObject*</td><td class="desc">A pointer to any Python object.</td></tr>
+            <tr><td>PyArg_ParseTuple</td><td class="desc">Decode the argument tuple into C variables per a format string.</td></tr>
+            <tr><td>PyLong_FromLong<br>PyFloat_FromDouble</td><td class="desc">Box a C number into a Python int / float (returns a new reference).</td></tr>
+            <tr><td>PyFloat_AsDouble</td><td class="desc">Unbox a Python float into a C double.</td></tr>
+            <tr><td>PySequence_Fast</td><td class="desc">Fast item access to a list/tuple (new reference).</td></tr>
+            <tr><td>PySequence_Fast_GET_SIZE<br>PySequence_Fast_ITEMS</td><td class="desc">Length / raw <code class="inline">PyObject*</code> array (items are borrowed references).</td></tr>
+            <tr><td>PyObject_GetBuffer<br>PyBuffer_Release</td><td class="desc">Acquire / release a zero-copy view of raw memory.</td></tr>
+            <tr><td>Py_DECREF</td><td class="desc">Release a reference you own.</td></tr>
+            <tr><td>PyErr_SetString<br>PyErr_Occurred</td><td class="desc">Set / check a Python exception.</td></tr>
+            <tr><td>return NULL</td><td class="desc">Signal "an exception is in flight."</td></tr>
+            <tr><td>PyMethodDef · PyModuleDef<br>PyInit_&lt;name&gt;</td><td class="desc">The method table, module struct, and import entry point.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="foot">The interactive companion to <code class="inline">py-cpp-bridge</code> · module <code class="inline">hello</code> · functions <code class="inline">answer · add · dot · dot_buffer</code>. Numbers are one example run (RTX 5060 laptop); the ratios and their causes are the point.</p>
+    </section>
+  </main>
+</div>
+
+<div class="tip" id="tip"></div>
+
+<script type="text/plain" id="src-answer">static PyObject* answer(PyObject* self, PyObject* args) {
+    return PyLong_FromLong(42);          // box the C number into a Python int
+}
+
+// plumbing that makes it importable:
+static PyMethodDef methods[] = {
+    {"answer", answer, METH_NOARGS, "Return the answer, 42."},
+    {NULL, NULL, 0, NULL}                // sentinel: end of table
+};
+static struct PyModuleDef module = {
+    PyModuleDef_HEAD_INIT, "hello", "My first C++ extension.", -1, methods
+};
+PyMODINIT_FUNC PyInit_hello(void) {      // THE symbol Python calls on import
+    return PyModule_Create(&module);
+}</script>
+
+<script type="text/plain" id="src-add">static PyObject* add(PyObject* self, PyObject* args) {
+    long a, b;
+    // "ll" = two args, each a C long, written into &a and &b.
+    if (!PyArg_ParseTuple(args, "ll", &a, &b))
+        return NULL;                     // bad input -> exception set; bail
+    return PyLong_FromLong(a + b);       // compute in C, box result back
+}
+// table row uses METH_VARARGS (it takes an argument tuple):
+{"add", add, METH_VARARGS, "Add two integers."},</script>
+
+<script type="text/plain" id="src-dot">static PyObject* dot(PyObject* self, PyObject* args) {
+    PyObject *a_obj, *b_obj;
+    if (!PyArg_ParseTuple(args, "OO", &a_obj, &b_obj))   // "O" = raw object
+        return NULL;
+
+    PyObject* a = PySequence_Fast(a_obj, "arg 1 must be a list");  // NEW reference
+    if (!a) return NULL;
+    PyObject* b = PySequence_Fast(b_obj, "arg 2 must be a list");
+    if (!b) { Py_DECREF(a); return NULL; }               // release before bailing
+
+    Py_ssize_t n = PySequence_Fast_GET_SIZE(a);
+    if (n != PySequence_Fast_GET_SIZE(b)) {
+        Py_DECREF(a); Py_DECREF(b);
+        PyErr_SetString(PyExc_ValueError, "lists must have equal length");
+        return NULL;
+    }
+
+    PyObject** ai = PySequence_Fast_ITEMS(a);            // array of boxed floats
+    PyObject** bi = PySequence_Fast_ITEMS(b);
+    double acc = 0.0;
+    for (Py_ssize_t i = 0; i < n; ++i)
+        acc += PyFloat_AsDouble(ai[i]) * PyFloat_AsDouble(bi[i]);  // unbox each
+
+    Py_DECREF(a); Py_DECREF(b);
+    if (PyErr_Occurred()) return NULL;
+    return PyFloat_FromDouble(acc);
+}</script>
+
+<script type="text/plain" id="src-dot_buffer">static PyObject* dot_buffer(PyObject* self, PyObject* args) {
+    PyObject *a_obj, *b_obj;
+    if (!PyArg_ParseTuple(args, "OO", &a_obj, &b_obj))
+        return NULL;
+
+    Py_buffer a, b;                       // a raw window into an object's memory
+    if (PyObject_GetBuffer(a_obj, &a, PyBUF_FORMAT | PyBUF_C_CONTIGUOUS) < 0)
+        return NULL;
+    if (PyObject_GetBuffer(b_obj, &b, PyBUF_FORMAT | PyBUF_C_CONTIGUOUS) < 0) {
+        PyBuffer_Release(&a); return NULL;
+    }
+    if (a.format[0] != 'd' || b.format[0] != 'd') {       // must be C doubles
+        PyBuffer_Release(&a); PyBuffer_Release(&b);
+        PyErr_SetString(PyExc_TypeError, "expected buffers of doubles");
+        return NULL;
+    }
+
+    const double* pa = (const double*)a.buf;              // raw memory, no objects
+    const double* pb = (const double*)b.buf;
+    Py_ssize_t n = a.len / (Py_ssize_t)sizeof(double);
+    double acc = 0.0;
+    for (Py_ssize_t i = 0; i < n; ++i)
+        acc += pa[i] * pb[i];             // NO Python here -- pure machine code
+
+    PyBuffer_Release(&a); PyBuffer_Release(&b);
+    return PyFloat_FromDouble(acc);
+}</script>
+
+<script type="text/plain" id="src-bash">PYINC=$(../../.venv/bin/python -c "import sysconfig; print(sysconfig.get_path('include'))")
+SUFFIX=$(../../.venv/bin/python -c "import sysconfig; print(sysconfig.get_config_var('EXT_SUFFIX'))")
+
+# compile hello.cpp -> hello.cpython-312-x86_64-linux-gnu.so
+g++ -O3 -shared -fPIC -std=c++17 -I"$PYINC" hello.cpp -o hello$SUFFIX
+
+../../.venv/bin/python bench.py</script>
+
+<script>
+(function () {
+  "use strict";
+
+  function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  function hlCpp(raw) {
+    var re = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|(#[A-Za-z][^\n]*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|\b(Py[A-Za-z0-9_]+|METH_[A-Z]+)\b|\b(static|return|if|else|for|while|struct|const|void|sizeof|true|false|NULL|new|delete|double|long|int|char|bool)\b|\b(\d[\w.]*)\b/g;
+    return esc(raw).replace(re, function (m, c, pp, s, fn, k, n) {
+      if (c) return '<span class="c">' + c + "</span>";
+      if (pp) return '<span class="pp">' + pp + "</span>";
+      if (s) return '<span class="s">' + s + "</span>";
+      if (fn) return '<span class="fn">' + fn + "</span>";
+      if (k) return '<span class="k">' + k + "</span>";
+      if (n) return '<span class="n">' + n + "</span>";
+      return m;
+    });
+  }
+  function hlBash(raw) {
+    var re = /(#[^\n]*)|("(?:\\.|[^"\\\n])*")|\b(g\+\+|python|import|print)\b|(\$\w+|\$\([^)]*\))|(-{1,2}[A-Za-z][\w-]*)/g;
+    return esc(raw).replace(re, function (m, c, s, k, v, fl) {
+      if (c) return '<span class="c">' + c + "</span>";
+      if (s) return '<span class="s">' + s + "</span>";
+      if (k) return '<span class="fn">' + k + "</span>";
+      if (v) return '<span class="n">' + v + "</span>";
+      if (fl) return '<span class="k">' + fl + "</span>";
+      return m;
+    });
+  }
+
+  var srcMap = {
+    "hello.cpp — answer": "src-answer", "hello.cpp — add": "src-add",
+    "hello.cpp — dot": "src-dot", "hello.cpp — dot_buffer": "src-dot_buffer", "terminal": "src-bash"
+  };
+  var DOTS = ["#ff5f57", "#febc2e", "#28c840"];
+
+  document.querySelectorAll("figure.code").forEach(function (fig) {
+    var file = fig.getAttribute("data-file"), lang = fig.getAttribute("data-lang");
+    var raw = document.getElementById(srcMap[file]).textContent.replace(/^\n+|\n+$/g, "");
+    var html = lang === "bash" ? hlBash(raw) : hlCpp(raw);
+    var head = document.createElement("div"); head.className = "code-head";
+    DOTS.forEach(function (c) { var d = document.createElement("span"); d.className = "dot"; d.style.background = c; head.appendChild(d); });
+    var name = document.createElement("span"); name.className = "code-file"; name.textContent = file; head.appendChild(name);
+    var btn = document.createElement("button"); btn.className = "copybtn"; btn.textContent = "copy";
+    btn.addEventListener("click", function () {
+      navigator.clipboard.writeText(raw).then(function () {
+        btn.textContent = "copied"; btn.classList.add("done");
+        setTimeout(function () { btn.textContent = "copy"; btn.classList.remove("done"); }, 1400);
+      });
+    });
+    head.appendChild(btn);
+    var pre = document.createElement("pre"); var code = document.createElement("code");
+    code.innerHTML = html; pre.appendChild(code);
+    fig.appendChild(head); fig.appendChild(pre);
+  });
+
+  document.querySelectorAll("#fn-tabs .tab").forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      document.querySelectorAll("#fn-tabs .tab").forEach(function (t) { t.classList.remove("active"); });
+      document.querySelectorAll("#build .panel").forEach(function (p) { p.classList.remove("active"); });
+      tab.classList.add("active");
+      document.getElementById(tab.getAttribute("data-p")).classList.add("active");
+    });
+  });
+
+  var DATA = [
+    { name: "pure Python", sub: "boxed objects", ms: 90.32, x: 1.0, note: "baseline", emph: false },
+    { name: "C++ dot()", sub: "Python lists", ms: 15.18, x: 5.9, note: "compiled the loop", emph: false },
+    { name: "C++ dot_buffer()", sub: "raw doubles", ms: 2.99, x: 30.2, note: "deleted the per-element unbox", emph: true },
+    { name: "numpy.dot", sub: "BLAS", ms: 1.55, x: 58.2, note: "hand-tuned kernel", emph: false }
+  ];
+  var mode = "ms";
+  var bars = document.getElementById("bars");
+  var tip = document.getElementById("tip");
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function build() {
+    bars.innerHTML = "";
+    var maxMs = Math.max.apply(null, DATA.map(function (d) { return d.ms; }));
+    var maxX = Math.max.apply(null, DATA.map(function (d) { return d.x; }));
+    DATA.forEach(function (d) {
+      var pct = mode === "ms" ? (d.ms / maxMs) * 100 : (d.x / maxX) * 100;
+      var val = mode === "ms" ? d.ms.toFixed(2) + " ms" : d.x.toFixed(1) + "×";
+      var row = document.createElement("div"); row.className = "bar-row";
+      row.innerHTML =
+        '<div class="bar-label"><span class="bar-name">' + d.name + '<span class="sub">' + d.sub + "</span></span>" +
+        '<span class="bar-val">' + val + "</span></div>" +
+        '<div class="bar-track"><div class="bar-fill' + (d.emph ? " emph" : "") + '"></div></div>' +
+        '<div class="bar-note' + (d.emph ? " emph" : "") + '">' + d.note + "</div>";
+      bars.appendChild(row);
+      var fill = row.querySelector(".bar-fill");
+      var target = Math.max(pct, 2) + "%";
+      if (reduce) { fill.style.width = target; }
+      else { requestAnimationFrame(function () { requestAnimationFrame(function () { fill.style.width = target; }); }); }
+      row.addEventListener("mousemove", function (e) {
+        tip.innerHTML = "<b>" + d.name + "</b><br>" + d.ms.toFixed(2) + " ms · " + d.x.toFixed(1) + "× vs pure Python";
+        tip.style.opacity = "1";
+        tip.style.left = Math.min(e.clientX + 14, window.innerWidth - 220) + "px";
+        tip.style.top = (e.clientY + 16) + "px";
+      });
+      row.addEventListener("mouseleave", function () { tip.style.opacity = "0"; });
+    });
+  }
+  document.querySelectorAll("#seg button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      document.querySelectorAll("#seg button").forEach(function (x) { x.classList.remove("on"); });
+      b.classList.add("on"); mode = b.getAttribute("data-mode"); build();
+    });
+  });
+  build();
+
+  // flow diagram animates via CSS on load (slide-only; never gated on opacity)
+
+  var links = {};
+  document.querySelectorAll("#toc a").forEach(function (a) { links[a.getAttribute("href").slice(1)] = a; });
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (en) {
+      if (en.isIntersecting) {
+        Object.keys(links).forEach(function (k) { links[k].classList.remove("active"); });
+        if (links[en.target.id]) links[en.target.id].classList.add("active");
+      }
+    });
+  }, { rootMargin: "-20% 0px -70% 0px" });
+  document.querySelectorAll("main section, header.hero").forEach(function (s) { if (s.id) spy.observe(s); });
+
+  var tb = document.getElementById("themebtn");
+  tb.addEventListener("click", function () {
+    var cur = document.documentElement.getAttribute("data-theme");
+    if (!cur) cur = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", cur === "dark" ? "light" : "dark");
+  });
+})();
+</script>
+</body>
+</html>
