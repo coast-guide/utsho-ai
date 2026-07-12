@@ -1,0 +1,9 @@
+[project]
+name = "bpe-from-scratch"
+version = "0.1.0"
+description = "Byte-level BPE tokenizer, built from scratch step by step"
+requires-python = ">=3.12"
+dependencies = []
+# Standalone uv project: its own .venv + uv.lock, runs independently of the
+# parent utsho project. Deps get added per-step as we need them (e.g. tiktoken
+# later, to validate our tokenizer against a reference).
